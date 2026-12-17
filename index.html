@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Partage des frais de carburant</title>
+<style>
+  :root { color-scheme: light; --bg:#f4f6fb; --card:#fff; --ink:#172033; --muted:#667085; --line:#e4e8f0; --accent:#3157d5; --accent2:#eaf0ff; --danger:#b42318; --green:#087443; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+  main { max-width:1100px; margin:0 auto; padding:28px 18px 56px; }
+  h1 { margin:0 0 6px; font-size:clamp(25px,4vw,34px); letter-spacing:-.03em; }
+  h2 { font-size:19px; margin:0 0 14px; }
+  p.sub { margin:0 0 24px; color:var(--muted); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:20px; margin:16px 0; box-shadow:0 3px 14px #17203308; }
+  .settings { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:14px; }
+  label.field { display:flex; flex-direction:column; gap:6px; color:var(--muted); font-size:13px; font-weight:600; }
+  input[type="number"], input[type="text"] { width:100%; min-width:0; border:1px solid #cfd6e2; border-radius:9px; padding:10px 11px; color:var(--ink); background:white; font:inherit; }
+  input:focus { outline:3px solid #3157d522; border-color:var(--accent); }
+  .actions { display:flex; flex-wrap:wrap; gap:9px; margin-top:14px; }
+  button { border:0; border-radius:9px; padding:10px 14px; font:600 14px system-ui; cursor:pointer; background:var(--accent); color:white; }
+  button.secondary { background:var(--accent2); color:var(--accent); }
+  button.danger { background:#fff0ef; color:var(--danger); padding:7px 10px; }
+  button:focus-visible { outline:3px solid #3157d555; outline-offset:2px; }
+  .person-list { display:flex; flex-wrap:wrap; gap:9px; }
+  .person-chip { display:flex; align-items:center; gap:8px; border:1px solid var(--line); border-radius:999px; padding:5px 7px 5px 13px; background:#fbfcff; }
+  .person-chip button { border-radius:50%; width:25px; height:25px; padding:0; line-height:25px; }
+  .add-person { display:flex; gap:8px; max-width:440px; margin-top:14px; }
+  .add-person input { flex:1; }
+  .trip { border:1px solid var(--line); border-radius:13px; padding:15px; margin-top:12px; }
+  .trip-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px; }
+  .trip-title { display:flex; align-items:center; gap:10px; flex:1; }
+  .trip-title input { max-width:250px; font-weight:650; }
+  .trip-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(155px,1fr)); gap:12px; }
+  .attendees { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
+  .attendees label { display:flex; align-items:center; gap:7px; background:#f7f8fc; border:1px solid var(--line); padding:7px 10px; border-radius:8px; }
+  input[type="checkbox"] { width:17px; height:17px; accent-color:var(--accent); }
+  .trip-cost { margin-top:12px; color:var(--muted); font-size:13px; }
+  .summary-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:12px; }
+  .stat { background:#f7f8fc; border-radius:12px; padding:14px; }
+  .stat span { display:block; color:var(--muted); font-size:13px; }
+  .stat strong { display:block; font-size:22px; margin-top:3px; }
+  table { width:100%; border-collapse:collapse; margin-top:12px; }
+  th,td { text-align:left; padding:11px 9px; border-bottom:1px solid var(--line); }
+  th { color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  td:last-child, th:last-child { text-align:right; }
+  .empty { color:var(--muted); padding:16px 0; }
+  .note { color:var(--muted); font-size:13px; margin:10px 0 0; }
+  .positive { color:var(--green); }
+  @media(max-width:600px) { main{padding:20px 12px 40px}.card{padding:15px} .trip-head{align-items:flex-start} table{font-size:13px} th,td{padding:9px 5px} }
+</style>
+</head>
+<body>
+<main>
+  <h1>Partage des frais de carburant</h1>
+  <p class="sub">Ajoute les personnes et les trajets : le coût est partagé uniquement entre les passagers présents à chaque trajet.</p>
+
+  <section class="card">
+    <h2>1. Paramètres du véhicule</h2>
+    <div class="settings">
+      <label class="field">Consommation mixte (L / 100 km)
+        <input id="consumption" type="number" min="0" step="0.1" value="5.9">
+      </label>
+      <label class="field">Prix du carburant (€/L)
+        <input id="fuelPrice" type="number" min="0" step="0.01" value="2.00">
+      </label>
+      <label class="field">Distance habituelle (km)
+        <input id="defaultDistance" type="number" min="0" step="0.1" value="17">
+      </label>
+    </div>
+    <p class="note">La distance peut aussi être modifiée individuellement pour chaque trajet.</p>
+  </section>
+
+  <section class="card">
+    <h2>2. Les personnes</h2>
+    <div id="people" class="person-list"></div>
+    <form id="addPersonForm" class="add-person">
+      <input id="newPerson" type="text" maxlength="40" placeholder="Nom de la personne" aria-label="Nom de la personne">
+      <button type="submit">Ajouter</button>
+    </form>
+    <p class="note">Supprimer une personne la retire également de tous les trajets enregistrés.</p>
+  </section>
+
+  <section class="card">
+    <div class="trip-head">
+      <h2 style="margin:0">3. Les trajets</h2>
+      <button id="addTrip" type="button">+ Ajouter un trajet</button>
+    </div>
+    <div id="trips"></div>
+    <p class="note">Coche les personnes présentes dans chaque voiture. Un trajet sans passager coché n'est pas comptabilisé.</p>
+  </section>
+
+  <section class="card">
+    <h2>4. Récapitulatif</h2>
+    <div class="summary-grid">
+      <div class="stat"><span>Coût total de tous les trajets</span><strong id="totalCost">0,00 €</strong></div>
+      <div class="stat"><span>Nombre de trajets comptabilisés</span><strong id="tripCount">0</strong></div>
+      <div class="stat"><span>Distance totale parcourue</span><strong id="totalDistance">0 km</strong></div>
+    </div>
+    <div id="results"></div>
+    <div class="actions">
+      <button id="exportCsv" type="button" class="secondary">Exporter le récapitulatif (CSV)</button>
+      <button id="reset" type="button" class="danger">Tout réinitialiser</button>
+    </div>
+    <p class="note">Les montants sont arrondis au centime pour chaque part de trajet. De petits écarts d'un ou deux centimes peuvent donc apparaître à cause des arrondis.</p>
+  </section>
+</main>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  let people = ["Morgane", "Tom", "Maëlys", "Hugo", "Tristan"];
+  let trips = [
+    { name: "Trajet 1", distance: 17, attendees: ["Morgane", "Tom", "Maëlys", "Hugo", "Tristan"] }
+  ];
+
+  const euro = value => new Intl.NumberFormat("fr-FR", { style:"currency", currency:"EUR" }).format(value);
+  const number = value => new Intl.NumberFormat("fr-FR", { maximumFractionDigits:2 }).format(value);
+  const safe = text => String(text).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+  function getSettings() {
+    return {
+      consumption: Math.max(0, Number($("consumption").value) || 0),
+      price: Math.max(0, Number($("fuelPrice").value) || 0),
+      defaultDistance: Math.max(0, Number($("defaultDistance").value) || 0)
+    };
+  }
+  function tripCost(distance) {
+    const s = getSettings();
+    return distance * s.consumption / 100 * s.price;
+  }
+  function renderPeople() {
+    $("people").innerHTML = people.length
+      ? people.map((p, i) => `<span class="person-chip">${safe(p)} <button type="button" class="danger" data-remove-person="${i}" aria-label="Supprimer ${safe(p)}">×</button></span>`).join("")
+      : '<span class="empty">Aucune personne pour le moment.</span>';
+    $("people").querySelectorAll("[data-remove-person]").forEach(btn => btn.addEventListener("click", () => {
+      const removed = people.splice(Number(btn.dataset.removePerson), 1)[0];
+      trips.forEach(t => t.attendees = t.attendees.filter(p => p !== removed));
+      render();
+    }));
+  }
+  function renderTrips() {
+    if (!trips.length) {
+      $("trips").innerHTML = '<p class="empty">Aucun trajet ajouté. Clique sur « Ajouter un trajet ».</p>';
+      return;
+    }
+    $("trips").innerHTML = trips.map((t, i) => `
+      <article class="trip" data-trip="${i}">
+        <div class="trip-head">
+          <div class="trip-title">
+            <strong>${i+1}.</strong>
+            <input type="text" class="trip-name" value="${safe(t.name)}" aria-label="Nom du trajet ${i+1}">
+          </div>
+          <button type="button" class="danger remove-trip" aria-label="Supprimer le trajet ${i+1}">Supprimer</button>
+        </div>
+        <div class="trip-grid">
+          <label class="field">Distance (km)
+            <input type="number" class="trip-distance" min="0" step="0.1" value="${Number(t.distance)||0}">
+          </label>
+          <div class="field">Coût total estimé
+            <div class="trip-cost"><strong>${euro(tripCost(Number(t.distance)||0))}</strong></div>
+          </div>
+          <div class="field">Passagers présents
+            <div class="trip-cost"><strong>${t.attendees.length} / ${people.length}</strong></div>
+          </div>
+        </div>
+        <div class="attendees">
+          ${people.length ? people.map(p => `<label><input type="checkbox" class="attendee" value="${safe(p)}" ${t.attendees.includes(p) ? "checked" : ""}> ${safe(p)}</label>`).join("") : '<span class="empty">Ajoute d’abord des personnes.</span>'}
+        </div>
+      </article>`).join("");
+
+    $("trips").querySelectorAll(".trip").forEach((el, i) => {
+      el.querySelector(".trip-name").addEventListener("input", e => { trips[i].name = e.target.value; });
+      el.querySelector(".trip-distance").addEventListener("input", e => { trips[i].distance = Math.max(0, Number(e.target.value)||0); update(); });
+      el.querySelector(".remove-trip").addEventListener("click", () => { trips.splice(i,1); render(); });
+      el.querySelectorAll(".attendee").forEach(chk => chk.addEventListener("change", () => {
+        if (chk.checked && !trips[i].attendees.includes(chk.value)) trips[i].attendees.push(chk.value);
+        if (!chk.checked) trips[i].attendees = trips[i].attendees.filter(p => p !== chk.value);
+        update();
+      }));
+    });
+  }
+  function calculate() {
+    const totals = Object.fromEntries(people.map(p => [p, 0]));
+    let total = 0, distance = 0, counted = 0;
+    const details = [];
+    trips.forEach(t => {
+      const km = Math.max(0, Number(t.distance)||0);
+      const passengers = people.filter(p => t.attendees.includes(p));
+      if (!passengers.length) return;
+      const cost = tripCost(km);
+      const share = Math.round((cost / passengers.length) * 100) / 100;
+      total += cost; distance += km; counted++;
+      passengers.forEach(p => totals[p] += share);
+      details.push({name:t.name || "Trajet", distance:km, passengers:passengers.length, cost, share});
+    });
+    people.forEach(p => totals[p] = Math.round(totals[p]*100)/100);
+    return {totals,total,distance,counted,details};
+  }
+  function update() {
+    const r = calculate();
+    $("totalCost").textContent = euro(r.total);
+    $("tripCount").textContent = r.counted;
+    $("totalDistance").textContent = `${number(r.distance)} km`;
+    $("results").innerHTML = people.length ? `
+      <table>
+        <thead><tr><th>Personne</th><th>Nombre de trajets</th><th>Total à payer</th></tr></thead>
+        <tbody>${people.map(p => `<tr><td>${safe(p)}</td><td>${trips.filter(t => t.attendees.includes(p)).length}</td><td><strong>${euro(r.totals[p])}</strong></td></tr>`).join("")}</tbody>
+      </table>` : '<p class="empty">Ajoute des personnes pour afficher leur total.</p>';
+  }
+  function render() { renderPeople(); renderTrips(); update(); }
+
+  $("addPersonForm").addEventListener("submit", e => {
+    e.preventDefault();
+    const name = $("newPerson").value.trim();
+    if (!name) return;
+    if (people.some(p => p.toLocaleLowerCase("fr") === name.toLocaleLowerCase("fr"))) {
+      alert("Cette personne existe déjà."); return;
+    }
+    people.push(name); $("newPerson").value = ""; render();
+  });
+  $("addTrip").addEventListener("click", () => {
+    trips.push({name:`Trajet ${trips.length+1}`, distance:getSettings().defaultDistance, attendees:[]});
+    render();
+  });
+  ["consumption","fuelPrice","defaultDistance"].forEach(id => $(id).addEventListener("input", () => {
+    // Le changement de distance habituelle ne modifie pas les trajets déjà créés.
+    renderTrips(); update();
+  }));
+  $("reset").addEventListener("click", () => {
+    if (!confirm("Effacer toutes les personnes et tous les trajets ?")) return;
+    people = []; trips = []; render();
+  });
+  $("exportCsv").addEventListener("click", () => {
+    const r = calculate();
+    const rows = [["Personne","Nombre de trajets","Total à payer (€)"]];
+    people.forEach(p => rows.push([p, trips.filter(t => t.attendees.includes(p)).length, r.totals[p].toFixed(2).replace(".",",")]));
+    rows.push([]);
+    rows.push(["Trajet","Distance (km)","Passagers","Coût total (€)","Part par personne (€)"]);
+    r.details.forEach(d => rows.push([d.name,d.distance,d.passengers,d.cost.toFixed(2).replace(".",","),d.share.toFixed(2).replace(".",",")]));
+    const csv = "\uFEFF" + rows.map(row => row.map(v => `"${String(v ?? "").replace(/"/g,'""')}"`).join(";")).join("\r\n");
+    const blob = new Blob([csv], {type:"text/csv;charset=utf-8;"});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a"); a.href = url; a.download = "repartition-carburant.csv"; a.click();
+    URL.revokeObjectURL(url);
+  });
+  render();
+})();
+</script>
+</body>
+</html>
